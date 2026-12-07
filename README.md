@@ -1,122 +1,79 @@
 # Altinn Integration Docs
 
-This documentation is for integrators who want to programmatically create forms in the Norwegian Industrial Property Office (Patentstyret) Altinn 3 system.
+How to create a prefilled application in one of the Norwegian Industrial Property Office's (Patentstyret) Altinn 3 forms from your own system. The applicant then opens it in Altinn to check and submit it.
+
+Each form's Swagger page lists its data types, attachment types, MIME types and limits. This page covers what is the same for all forms, and each form's page under [docs/](docs) covers what is specific to that form.
 
 ## Table of Contents
 
-- [Altinn 3 Platform](#altinn-3-platform)
+- [Authentication](#authentication)
+- [Available Forms](#available-forms)
 - [Environments](#environments)
   - [Testing in TT02](#testing-in-tt02)
-- [Available Forms](#available-forms)
 - [Creating Instances with Prefill Data](#creating-instances-with-prefill-data)
-  - [Example: Creating a Correspondence Instance](#example-creating-a-correspondence-instance)
-  - [Self-Identified (Email) Users](#self-identified-email-users)
   - [Attachments](#attachments)
+  - [Self-Identified (Email) Users](#self-identified-email-users)
   - [Responses and Errors](#responses-and-errors)
 - [After Instance Creation](#after-instance-creation)
-  - [Validate](#validate)
-  - [Open the form in Browser](#open-the-form-in-browser)
-- [Further Reading](#further-reading)
+- [Postman Collection](#postman-collection)
 
-These forms run on the **Altinn 3 Apps platform**. This repository documents the **Patentstyret-specific prefill data models** and form-specific details. For general platform concepts such as authentication, instance lifecycle, and the complete API reference, see the [Altinn 3 documentation](#altinn-3-platform).
+## Authentication
 
-## Altinn 3 Platform
+Log the applicant in with [ID-porten](https://docs.altinn.studio/en/authorization/getting-started/authentication/id-porten/) and request the scopes `altinn:instances.read` and `altinn:instances.write`. Exchange the ID-porten access token for an Altinn token with the [token exchange endpoint](https://docs.altinn.studio/en/api/authentication/spec/) (token provider `id-porten`), and send the Altinn token as `Authorization: Bearer` on every call.
 
-These forms are standard Altinn 3 applications. For general integration patterns, API details, and authentication, refer to the official Altinn documentation:
+The person can create an application for themselves, or for an organisation they represent: set `instanceOwner` to the organisation (see [Creating Instances](#creating-instances-with-prefill-data)). They need a role or access package for the organisation in Altinn; a general manager (daglig leder) normally has it.
 
-- [End User Systems Guide](https://docs.altinn.studio/en/api/guides/endusersystems/submitdata/) - Overview of the integration flow from authentication to instantiation
-- [Authentication with ID-porten](https://docs.altinn.studio/en/authorization/getting-started/authentication/id-porten/) - The applicant logs in, and your system acts on their behalf
-- [Instances API](https://docs.altinn.studio/en/api/apps/instances/) - Creating and managing instances
-- [Data Elements API](https://docs.altinn.studio/en/api/apps/data-elements/) - Uploading and managing attachments
-- [Validation API](https://docs.altinn.studio/en/api/apps/validation/) - Validating data before submission
+> **Only a logged-in person can create applications.** Your organisation's own Maskinporten token and system users aren't supported, because the forms need a person who checks and submits, and signs and pays where the form requires it. The trademark form (`varemerke`) rejects them with an error.
 
-**Authentication flow:** Log the user in with ID-porten and request the scopes `altinn:instances.read` and `altinn:instances.write`. Then exchange the ID-porten access token for an Altinn token with the [token exchange endpoint](https://docs.altinn.studio/en/api/authentication/spec/) (token provider `id-porten`). The Altinn token is used in the `Authorization: Bearer` header for all API calls.
-
-> **Maskinporten and system users are not supported for creating applications.** You can exchange a Maskinporten token for an Altinn token, but the forms need a person who signs and pays, so the application must be created on behalf of a logged-in user. The trademark form (`varemerke`) rejects organisation tokens and system users with an error.
+The forms are standard Altinn 3 apps. Altinn's own documentation: [End User Systems Guide](https://docs.altinn.studio/en/api/guides/endusersystems/submitdata/), [Instances API](https://docs.altinn.studio/en/api/apps/instances/), [Data Elements API](https://docs.altinn.studio/en/api/apps/data-elements/), [Validation API](https://docs.altinn.studio/en/api/apps/validation/) and the [App API OpenAPI spec](https://docs.altinn.studio/en/api/apps/spec/).
 
 ## Available Forms
 
-Each form has a unique prefill data model used when creating instances. The prefill data is automatically mapped to the actual form fields.
+Swagger is at `{{basePath}}/pat/{{app}}/swagger`, and a form on Altinn v9 serves its prefill schema at `{{basePath}}/pat/{{app}}/api/jsonschema/{prefill part}` (no token needed). The form name links to the form's own page.
 
-| Form                  | `{{app}}`         | Swagger                                                                                                                                                                            | Prefill Schema Field Name           | Prefill Schema                                                                                                            | Details                          |
-| --------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------| ---------------------------------|
-| Correspondence        | `correspondence`  | [TT02](https://pat.apps.tt02.altinn.no/pat/correspondence/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/correspondence/swagger/index.html)                           | `correspondenceData-prefill` | [JSON](docs/correspondence/CorrespondenceDataPrefill.schema.json) ([XSD](docs/correspondence/CorrespondenceDataPrefill.xsd))     | [Docs](docs/correspondence/)     |
-| Patent                | `patent`          | [TT02](https://pat.apps.tt02.altinn.no/pat/patent/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/patent/swagger/index.html)                                           | `patentData-prefill`         | [JSON](docs/patent/PatentDataPrefill.schema.json) ([XSD](docs/patent/PatentDataPrefill.xsd))                                     | [Docs](docs/patent/README.md)    |
-| Design                | `design`          | [TT02](https://pat.apps.tt02.altinn.no/pat/design/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/design/swagger/index.html)                                           | `designData-prefill`         | [JSON](docs/design/DesignDataPrefill.schema.json) ([XSD](docs/design/DesignDataPrefill.xsd))                                     | [Docs](docs/design/)             |
-| Trademark             | `varemerke`       | [TT02](https://pat.apps.tt02.altinn.no/pat/varemerke/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/varemerke/swagger/index.html)                                     | `varemerkeData-prefill`      | From the form: JSON [TT02](https://pat.apps.tt02.altinn.no/pat/varemerke/api/jsonschema/varemerkeData-prefill) / [Prod](https://pat.apps.altinn.no/pat/varemerke/api/jsonschema/varemerkeData-prefill). Copy: [JSON](docs/varemerke/VaremerkeDataPrefill.schema.json) | [Docs](docs/varemerke/README.md) |
-| Ansvarsmerke          | `ansvarsmerke`    | [TT02](https://pat.apps.tt02.altinn.no/pat/ansvarsmerke/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/ansvarsmerke/swagger/index.html)                               | `ansvarsmerkeData-prefill`   | [JSON](docs/ansvarsmerke/AnsvarsmerkeDataPrefill.schema.json) ([XSD](docs/ansvarsmerke/AnsvarsmerkeDataPrefill.xsd))             | [Docs](docs/ansvarsmerke/README.md) |
-| Endringsskjema        | `endringsskjema`  | [TT02](https://pat.apps.tt02.altinn.no/pat/endringsskjema/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/endringsskjema/swagger/index.html)                           | `endringsskjemaData-prefill` | [JSON](docs/endringsskjema/EndringsskjemaDataPrefill.schema.json) ([XSD](docs/endringsskjema/EndringsskjemaDataPrefill.xsd))     | [Docs](docs/endringsskjema/README.md) |
-| EP-Validering         | `ep-validering`   | [TT02](https://pat.apps.tt02.altinn.no/pat/ep-validering/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/ep-validering/swagger/index.html)                             | `epValideringData-prefill`   | [JSON](docs/ep-validation/EpValideringDataPrefill.schema.json) ([XSD](docs/ep-validation/EpValideringDataPrefill.xsd))         | [Docs](docs/ep-validation/README.md) |
-| Klagesaker            | `klagesaker-op`   | [TT02](https://pat.apps.tt02.altinn.no/pat/klagesaker-op/swagger/index.html) / [Prod](https://pat.apps.altinn.no/pat/klagesaker-op/swagger/index.html)                             | `klagesaker-opData-prefill`  | [JSON](docs/klagesaker-op/OPDataPrefill.schema.json) ([XSD](docs/klagesaker-op/OPDataPrefill.xsd))                               | [Docs](docs/klagesaker-op/README.md) |
+| Form | `{{app}}` | Prefill part | Swagger | Prefill schema |
+|------|-----------|--------------|---------|----------------|
+| [Correspondence](docs/correspondence/README.md) | `correspondence` | `correspondenceData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/correspondence/swagger) · [Prod](https://pat.apps.altinn.no/pat/correspondence/swagger) | [JSON](docs/correspondence/CorrespondenceDataPrefill.schema.json) |
+| [Patent](docs/patent/README.md) | `patent` | `patentData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/patent/swagger) · [Prod](https://pat.apps.altinn.no/pat/patent/swagger) | [JSON](docs/patent/PatentDataPrefill.schema.json) |
+| [Design](docs/design/README.md) | `design` | `designData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/design/swagger) · [Prod](https://pat.apps.altinn.no/pat/design/swagger) | [JSON](docs/design/DesignDataPrefill.schema.json) |
+| [Trademark](docs/varemerke/README.md) | `varemerke` | `varemerkeData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/varemerke/swagger) · [Prod](https://pat.apps.altinn.no/pat/varemerke/swagger) | [TT02](https://pat.apps.tt02.altinn.no/pat/varemerke/api/jsonschema/varemerkeData-prefill) · [Prod](https://pat.apps.altinn.no/pat/varemerke/api/jsonschema/varemerkeData-prefill) |
+| [Ansvarsmerke](docs/ansvarsmerke/README.md) | `ansvarsmerke` | `ansvarsmerkeData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/ansvarsmerke/swagger) · [Prod](https://pat.apps.altinn.no/pat/ansvarsmerke/swagger) | [JSON](docs/ansvarsmerke/AnsvarsmerkeDataPrefill.schema.json) |
+| [Endringsskjema](docs/endringsskjema/README.md) | `endringsskjema` | `endringsskjemaData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/endringsskjema/swagger) · [Prod](https://pat.apps.altinn.no/pat/endringsskjema/swagger) | [JSON](docs/endringsskjema/EndringsskjemaDataPrefill.schema.json) |
+| [EP-Validering](docs/ep-validation/README.md) | `ep-validering` | `epValideringData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/ep-validering/swagger) · [Prod](https://pat.apps.altinn.no/pat/ep-validering/swagger) | [JSON](docs/ep-validation/EpValideringDataPrefill.schema.json) |
+| [Klagesaker](docs/klagesaker-op/README.md) | `klagesaker-op` | `klagesaker-opData-prefill` | [TT02](https://pat.apps.tt02.altinn.no/pat/klagesaker-op/swagger) · [Prod](https://pat.apps.altinn.no/pat/klagesaker-op/swagger) | [JSON](docs/klagesaker-op/OPDataPrefill.schema.json) |
 
-> **Note:** the **JSON Schema is the authoritative source**. The XSD is provided for documentation and XML-oriented tooling but does not express all conditional validation rules (e.g., role-dependent required fields). Always validate against the JSON Schema.
->
-> "From the form" links are served by the deployed form, so you always get the current version, and they need no token.
+Validate against the JSON Schema. Most forms also have an XSD in their folder, for XML tooling, but it does not express all rules (for example role-dependent required fields). A schema served by the form is always the deployed version; the others are copies in this repository.
 
 ## Environments
 
-| Environment | Base URL                          |
-|-------------|-----------------------------------|
+| Environment | `{{basePath}}` |
+|-------------|----------------|
 | Test (TT02) | `https://pat.apps.tt02.altinn.no` |
-| Production  | `https://pat.apps.altinn.no`      |
+| Production | `https://pat.apps.altinn.no` |
 
 ### Testing in TT02
 
-Do **not** use your real personal number or organization number in TT02. TT02 is connected to the [Tenor test population](https://www.skatteetaten.no/skjema/testdata/) — a shared synthetic dataset that simulates the Norwegian population.
+Don't use real national identity numbers or organisation numbers in TT02. TT02 uses the synthetic [Tenor test population](https://www.skatteetaten.no/skjema/testdata/). To get a test user:
 
-To get a test user:
+1. Open a form's login page in TT02 and choose **TestID**.
+2. Click **Find random user** (a person) or **Find random CEO** (an organisation).
+3. Copy the national identity number, then click **Authenticate**.
 
-1. Open a form's login page in TT02.
-2. Choose **TestID** as the login method.
-3. Click **Find random user** (for a person) or **Find random CEO** (for an organization).
-4. Copy the displayed national identity number, then click **Authenticate**.
+Example: TestID `04857194662`, `partyId` `51841311`.
 
-**`partyId` in TT02 vs. Production**
-
-The `partyId` you receive in the Altinn token is the party associated with the authenticated user. In TT02, when you act on behalf of a Tenor user or company, the relevant `partyId` is the one for that test party — not necessarily the one in your personal token.
-
-After opening the form in the browser, the `partyId` appears in the URL just before the instance GUID:
-
-```
-https://pat.apps.tt02.altinn.no/pat/patent/#/instance/{partyId}/{instanceGuid}/Task_FillOutForm/01_ContactInfo
-```
-
-| Part | Example |
-|------|---------|
-| `partyId` | `51841311` |
-| `instanceGuid` | `2320f06c-47a1-4b52-83b4-5c4dc13c65b7` |
-
-Forms on Altinn v9 have the same path without `#/`: `https://pat.apps.tt02.altinn.no/pat/patent/instance/{partyId}/{instanceGuid}/...`.
-
-Example test credentials:
-
-| Field   | Value                                  |
-|---------|----------------------------------------|
-| TestID  | `04857194662`                          |
-| partyId | `51841311`                             |
-
-Use that `partyId` when creating instances or calling APIs on behalf of the test user. In **production**, use the `partyId` from your Altinn token as normal.
+Use the test party's `partyId` when you create instances on its behalf. You can see it in the browser URL of an instance, just before the instance GUID (`.../instance/{partyId}/{instanceGuid}/...`). In production, use the `partyId` from your Altinn token.
 
 ## Creating Instances with Prefill Data
 
-To create an instance with prefill data, use a `multipart/form-data` request. This follows the standard Altinn 3 instantiation pattern (see [Altinn Instances API docs](https://docs.altinn.studio/en/api/apps/instances/#create-instance)).
+Send one `multipart/form-data` request to `POST {{basePath}}/pat/{{app}}/instances` ([standard Altinn instantiation](https://docs.altinn.studio/en/api/apps/instances/#create-instance)) with these parts:
 
-**Template variables used in examples:**
+| Part name | Content-Type | Content |
+|-----------|--------------|---------|
+| `instance` | `application/json` | The instance owner: `{"instanceOwner":{"partyId":"..."}}`. You can also use `personNumber` or `organisationNumber`, or `username` for [self-identified users](#self-identified-email-users). |
+| `{{app}}Data-prefill` | `application/json` | The application data, following the form's [prefill schema](#available-forms). |
+| `fileAttachment-*` | The file's MIME type | Optional [attachments](#attachments), one part per file. |
 
-| Variable | Description |
-|----------|-------------|
-| `{{basePath}}` | The environment base URL (e.g., `https://pat.apps.tt02.altinn.no`) |
-| `{{app}}` | See table for form names |
-| `{{instanceOwnerPartyId}}` | The party ID from the instance creation response |
-| `{{instanceGuid}}` | The instance GUID from the instance creation response |
-| `{{altinnToken}}` | Your Altinn Runtime Token (see Authentication section above) |
-
-
-The `{{app}}Data-prefill` and `instance` parts must have `Content-Type: application/json`. They can be sent either as inline text or as a file
-
-### Example: Creating a Correspondence Instance
-
-The following example creates a Correspondence form instance using multipart instantiation with prefill data and attachments:
+Example for the Correspondence form:
 
 ```http
 POST {{basePath}}/pat/correspondence/instances
@@ -148,92 +105,53 @@ Content-Type: application/pdf
 --boundary--
 ```
 
-**What's standard Altinn:** The multipart structure, the `instance` part with owner information, and the general HTTP pattern are standard Altinn 3 instantiation. You can also provide identity numbers instead of `partyId` (see [Altinn docs](https://docs.altinn.studio/en/api/apps/instances/#create-instance)). For self-identified users without a Norwegian national ID, see [Self-Identified (Email) Users](#self-identified-email-users).
+### Attachments
 
-**What's Patentstyret-specific:**
-- The prefill field name (`{{app}}Data-prefill`) identifies which form's data model to prefill
-- The prefill JSON structure follows the form's schema (see Available Forms table above)
-- Attachment field names (e.g., `fileAttachment-MainLetter`) correspond to data types defined in each form's application metadata, they are found on the swagger page
+Each form's Swagger page lists its data types with the allowed number of files and MIME types. You can upload to the ones that start with `fileAttachment-`.
+
+- Use the data type as the part name, e.g. `fileAttachment-MainLetter`.
+- Set `Content-Type` to one of the allowed MIME types, and give a `filename` with a matching extension. Filenames must be unique within the instance.
+- Repeat the part to upload several files to the same data type, up to the allowed number.
+
+You can also upload attachments after the instance is created, with the [Data Elements API](https://docs.altinn.studio/en/api/apps/data-elements/).
 
 ### Self-Identified (Email) Users
 
-For users who do not have a Norwegian national identity number or organization number, use the `username` field in the `instance` part instead of `partyId`:
+For users without a Norwegian national identity number or organisation number, set `username` instead of `partyId`:
 
 ```json
 {"instanceOwner":{"username":"test@example.no"}}
 ```
 
-Since no national register data is available for these users, the Requestor fields are blank unless you provide them. To populate the Requestor with name and address data, include a submitter object in the prefill payload:
+There is no register data for these users, so the Requestor fields stay blank unless the prefill contains a submitter object:
 
 | Form | Prefill object |
 |------|----------------|
-| Patent (`patent`) | `submitter` |
-| Correspondence (`correspondence`) | `submitter` |
-| Trademark (`varemerke`) | `submitter` |
-| Design (`design`) | `submitter` |
-| Ansvarsmerke (`ansvarsmerke`) | `selfIdentifiedSubmitter` |
-| EP-Validering (`ep-validering`) | `submitter` |
+| Patent, Correspondence, Trademark, Design, EP-Validering | `submitter` |
+| Ansvarsmerke | `selfIdentifiedSubmitter` |
 
-Notes:
-- The submitter object is optional. Without it, the Requestor fields will be blank for self-identified users.
-- Provide either a person name (`firstName` + `lastName`) or a `companyName`, plus address fields (`streetAddress`, `postalCode`, `city`, `country`). See each form's JSON Schema for the exact structure.
-- `customerNumber` (where supported) is optional. If you already have a Patentstyret customer number, providing it links the submission to your existing customer record, so no lookup in our system is needed.
-- For users identified by national identity number or organization number, register data takes precedence over the submitter object.
-- Correspondence: the search for the user's own cases is not available for self-identified users, but cases can still be prefilled with `ipCases`. If `contactName` is omitted, the contact name is set from the submitter's `firstName` + `lastName`.
-
-### Attachments
-
-Attachments are uploaded as additional parts in the multipart request. You can also upload them after instance creation using the [Data Elements API](https://docs.altinn.studio/en/api/apps/data-elements/).
-
-**Finding available attachment types:**
-
-Each form's Swagger page lists available data types. The ones you can upload attachments to are those with the prefix `fileAttachment-` (e.g., `fileAttachment-designs`, `fileAttachment-powerOfAttorney`, `fileAttachment-MainLetter`).
-
-To see the full list for a form, open its Swagger page (linked in the [Available Forms](#available-forms) table) and look at the data types section. It shows:
-
-| Column | Description |
-|--------|-------------|
-| DataTypeId | The name to use in the multipart `name` field |
-| Allowed number | Min and max number of files (e.g., `0-200`) |
-| MimeTypes | Accepted content types for that attachment type |
-
-**Multipart format for attachments:**
-
-```
---boundary
-Content-Disposition: form-data; name="{{dataTypeId}}"; filename="myfile.pdf"
-Content-Type: application/pdf
-
-<binary-file-content>
---boundary
-```
-
-**Key rules:**
-- The `name` field must exactly match a `fileAttachment-*` data type ID from the Swagger page
-- The `Content-Type` must be one of the allowed MIME types for that data type
-- The `filename` must include a valid file extension matching the content type
-- Filenames must be unique across all attachments in the instance
-- You can upload multiple files to the same data type (up to the max allowed number) by repeating the part with different filenames
-- Uploading to a data type not prefixed with `fileAttachment-` or exceeding the allowed count will be rejected
+- Give either a person name (`firstName` + `lastName`) or a `companyName`, plus the address (`streetAddress`, `postalCode`, `city`, `country`). See the form's JSON Schema for the exact structure.
+- `customerNumber` (where supported) is optional. If you already have a Patentstyret customer number, it links the application to your customer record.
+- For users identified by national identity number or organisation number, register data takes precedence over the submitter object.
+- Correspondence: self-identified users can't search for their own cases, but you can prefill cases with `ipCases`. If `contactName` is omitted, it is set from the submitter's name.
 
 ### Responses and Errors
 
 | Status | Meaning | What to do |
 |--------|---------|------------|
-| `201 Created` | The instance was created. The body is the instance JSON. | Save `id` (`{{instanceOwnerPartyId}}/{{instanceGuid}}`). |
-| `400 Bad Request` | The request or the prefill data is invalid: it does not match the schema, required fields are missing, or an attachment has the wrong data type, MIME type or count. | Fix the request and send it again. |
-| `401` / `403` | The token is missing or invalid, or the party has no access to the form. | Check the token and the `instanceOwner`. |
-| `500 Internal Server Error` | The instance could not be created or set up. | On Altinn v9, read `recommendedAction` (see below). Otherwise, try again later or contact Patentstyret. |
+| `201 Created` | The instance was created. The body is the instance. | Save `id` (`{{instanceOwnerPartyId}}/{{instanceGuid}}`). |
+| `400 Bad Request` | The prefill or an attachment is invalid: it does not match the schema, required fields are missing, or an attachment has the wrong data type, MIME type or count. | Fix the request and send it again. |
+| `401` / `403` | The token is missing or invalid, or the party has no access to the form. | Check the token and `instanceOwner`. |
+| `500 Internal Server Error` | The instance could not be created or set up. | On Altinn v9, read `recommendedAction` (below). Otherwise, try again later or contact Patentstyret. |
 
 #### Instance creation on Altinn v9
 
-Patentstyret's forms are moving to [Altinn v9](https://docs.altinn.studio/nb/altinn-studio/v9/new-in-v9/) (in Norwegian). The request format and the prefill schemas stay the same. What changes is how instance creation can fail: on v9, the app stores the instance first and then sets it up in a separate workflow engine. If the setup fails, the `500` response is [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with fields that tell you whether you can safely send the request again:
+Patentstyret's forms are moving to [Altinn v9](https://docs.altinn.studio/nb/altinn-studio/v9/new-in-v9/) (in Norwegian). The request and the prefill schemas stay the same, but a v9 form stores the instance first and then sets it up in a workflow engine. If the setup fails, the `500` response is [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) that tell you whether you can send the request again:
 
 ```json
 {
   "title": "Instance initialization failed.",
   "status": 500,
-  "detail": "Runtime created the instance, but the initial workflow was not accepted by the workflow engine. The created instance was deleted, so the client can safely retry instance creation.",
   "initializationState": "workflowNotAccepted",
   "recommendedAction": "retryInstanceCreation",
   "instanceDeleted": true,
@@ -241,63 +159,19 @@ Patentstyret's forms are moving to [Altinn v9](https://docs.altinn.studio/nb/alt
 }
 ```
 
-| `recommendedAction` | What happened | What to do |
-|---------------------|---------------|------------|
-| `retryInstanceCreation` | The instance was deleted (`instanceDeleted: true`). | Send the request again. |
-| `inspectInstance` | An instance may exist (`instanceId`). | Look it up with `GET {{basePath}}/pat/{{app}}/instances/{instanceId}` before you send the request again, so you don't create a duplicate. Delete it if you don't want to use it. |
-| `resumeCurrentTask` | The instance exists, but the setup failed. | Do not create a new instance. Call `resumeEndpoint` (`POST .../process/resume`) later. If it keeps failing, contact Patentstyret with the `instanceId`. |
+| `recommendedAction` | What to do |
+|---------------------|------------|
+| `retryInstanceCreation` | The instance was deleted. Send the request again. |
+| `inspectInstance` | An instance may exist. Look it up with `GET {{basePath}}/pat/{{app}}/instances/{instanceId}` before you send the request again, so you don't create a duplicate. Delete it if you don't want to use it. |
+| `resumeCurrentTask` | The instance exists. Don't create a new one. Call `resumeEndpoint` (`POST .../process/resume`) later, and contact Patentstyret with the `instanceId` if it keeps failing. |
 
-Instance creation can also take longer on v9, because the request waits for the setup to finish. If your HTTP client times out, the instance may still have been created. List the party's active instances with `GET {{basePath}}/pat/{{app}}/instances/{{instanceOwnerPartyId}}/active` before you try again.
-
+Instance creation can also take longer on v9. If your HTTP client times out, the instance may still have been created: list the party's active instances with `GET {{basePath}}/pat/{{app}}/instances/{{instanceOwnerPartyId}}/active` before you try again.
 
 ## After Instance Creation
 
-Creating an instance initializes the form data with your prefill values. You can then:
+- **Open the form in a browser** at `{{basePath}}/pat/{{app}}/#/instance/{{instanceOwnerPartyId}}/{{instanceGuid}}`. The applicant checks and submits the application there, and signs and pays where the form requires it. Forms on Altinn v9 use the same path without `#/` and redirect the old link.
+- **Check what is missing** with `GET {{basePath}}/pat/{{app}}/instances/{{instanceOwnerPartyId}}/{{instanceGuid}}/validate` ([Validation API](https://docs.altinn.studio/en/api/apps/validation/)). An empty list means the application is complete. Don't use `.../data/{dataGuid}/validate`, which Altinn v9 removes.
 
- ### Validate
- Validate the instance using the [Altinn Validation API](https://docs.altinn.studio/en/api/apps/validation/) to check that all required data is present and valid: `GET {{basePath}}/pat/{{app}}/instances/{{instanceOwnerPartyId}}/{{instanceGuid}}/validate`. An empty array means the instance is valid. The Altinn page also describes `.../data/{dataGuid}/validate`; don't use it, because Altinn v9 removes it.
+## Postman Collection
 
-### Open the form in Browser
-
-Open the form in the browser to complete and submit it. The user must open the form in a browser to review, complete, and submit it. After a successful instance creation you'll get the instance JSON back.
-   **Use the `selfLinks.apps` URL from the response**
-
-   In the instance JSON response, find the `selfLinks.apps` value:
-   ```
-   "selfLinks": {
-       "apps": "{{basePath}}/pat/{{app}}/instances/{{instanceOwnerPartyId}}/{{instanceGuid}}"
-   }
-   ```
-
-   Replace `instances` with `#/instance` to get the browser URL:
-   ```
-   {{basePath}}/pat/{{app}}/#/instance/{{instanceOwnerPartyId}}/{{instanceGuid}}
-   ```
-
-   Forms on Altinn v9 use the same path without `#`: `{{basePath}}/pat/{{app}}/instance/{{instanceOwnerPartyId}}/{{instanceGuid}}`. They redirect `#/instance` links to the new address, so the link above works on both versions.
-
-
-## Further Reading
-
-- [Altinn App API OpenAPI Spec](https://docs.altinn.studio/en/api/apps/spec/) - Each form also has its own Swagger page with its data types; see [Available Forms](#available-forms).
-
-## Getting Started with Postman
-
-A sample Postman collection is available to demonstrate a typical flow using the Correspondence schema. This collection serves as a reference and includes pre-configured requests for:
-
-- Authentication (a local test token, and a token exchange example; for TT02 and production, exchange an ID-porten token with the `id-porten` token provider)
-- Creating instances with prefill data
-- Uploading attachments
-- Validating instances
-
-**To use the collection:**
-
-1. Download the Correspondence Postman collection from the [postman/](postman) directory
-2. Import it into Postman
-3. Set up environment variables:
-    - `basePath` - Your environment URL (`https://pat.apps.tt02.altinn.no` for test)
-    - `altinnToken` - Your Altinn Runtime Token
-    - `instanceOwnerPartyId` - Your party ID
-4. Run requests in sequence to create and manage instances
-
-
+The [postman/](postman) directory has a sample collection for the Correspondence form: authentication (a local test token, and a token exchange example), creating an instance with prefill, uploading attachments and validating. Import it, and set `basePath` (e.g. `https://pat.apps.tt02.altinn.no`), `altinnToken` and `instanceOwnerPartyId`.
