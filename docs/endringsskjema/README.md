@@ -50,6 +50,10 @@ Each request type has a matching detail object of the same name. `license` and `
 | `lienholder` | The submitter holds the lien; `lienHolder` is derived from the logged-in user and any supplied `lienHolder` is **ignored**. |
 | `agent` | Agent details are derived from the logged-in user. `lienHolder` and `representsInLienCase` (`lienee` and/or `lienholder`) are **required**. |
 
+### Other information for liens
+
+Send other information about a lien in the top-level `inquiryMessage`. `lien.otherInformation` is **deprecated**: it is still accepted and appended to `inquiryMessage`, but it will be removed in a later version.
+
 ## Fields Validated Against the IP Case
 
 These fields are checkbox selections in the form, and only values registered on the referenced IP case are selectable. The app resolves them against the case registry and **silently drops values that match nothing**:
