@@ -47,7 +47,7 @@
     },
     "inquiryMessage": {
       "type": "string",
-      "description": "Free-text message. Used as the main message for requestType 'other', and as 'other information' for 'nameAddress' and 'lien'."
+      "description": "Free-text message. Used as the main message for requestType 'other', and as 'other information' for 'nameAddress', 'fusion', 'lien' and 'license'."
     },
     "ipCases": {
       "type": "array",
@@ -89,7 +89,8 @@
         },
         "fusionOtherInformation": {
           "type": "string",
-          "description": "Other information about the transfer."
+          "deprecated": true,
+          "description": "Deprecated - use the top-level inquiryMessage instead. Still accepted for now: the text is appended to inquiryMessage. Will be removed in a later version."
         }
       }
     },
@@ -173,7 +174,8 @@
         },
         "otherInformation": {
           "type": "string",
-          "description": "Other information about the license."
+          "deprecated": true,
+          "description": "Deprecated - use the top-level inquiryMessage instead. Still accepted for now: the text is appended to inquiryMessage. Will be removed in a later version."
         }
       },
       "allOf": [

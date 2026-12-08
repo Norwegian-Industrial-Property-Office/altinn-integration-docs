@@ -50,9 +50,9 @@ Each request type has a matching detail object of the same name. `license` and `
 | `lienholder` | The submitter holds the lien; `lienHolder` is derived from the logged-in user and any supplied `lienHolder` is **ignored**. |
 | `agent` | Agent details are derived from the logged-in user. `lienHolder` and `representsInLienCase` (`lienee` and/or `lienholder`) are **required**. |
 
-### Other information for liens
+### Other information
 
-Send other information about a lien in the top-level `inquiryMessage`. `lien.otherInformation` is **deprecated**: it is still accepted and appended to `inquiryMessage`, but it will be removed in a later version.
+Send other information in the top-level `inquiryMessage`, for every request type. `lien.otherInformation`, `license.otherInformation` and `fusion.fusionOtherInformation` are **deprecated**: they are still accepted and appended to `inquiryMessage`, but they will be removed in a later version.
 
 ## Fields Validated Against the IP Case
 

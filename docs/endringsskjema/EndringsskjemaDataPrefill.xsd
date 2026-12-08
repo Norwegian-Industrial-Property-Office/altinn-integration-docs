@@ -58,7 +58,7 @@
       </xs:element>
       <xs:element name="inquiryMessage" type="xs:string" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Free-text message. Main message for requestType 'other', and 'other information' for 'nameAddress' and 'lien'.</xs:documentation>
+          <xs:documentation>Free-text message. Main message for requestType 'other', and 'other information' for 'nameAddress', 'fusion', 'lien' and 'license'.</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="ipCases" minOccurs="1">
@@ -145,7 +145,7 @@
       </xs:element>
       <xs:element name="fusionOtherInformation" type="xs:string" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Other information about the transfer.</xs:documentation>
+          <xs:documentation>DEPRECATED - use the top-level inquiryMessage instead. Still accepted for now: the text is appended to inquiryMessage. Will be removed in a later version.</xs:documentation>
         </xs:annotation>
       </xs:element>
     </xs:sequence>
@@ -222,7 +222,7 @@
       </xs:element>
       <xs:element name="otherInformation" type="xs:string" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Other information about the license.</xs:documentation>
+          <xs:documentation>DEPRECATED - use the top-level inquiryMessage instead. Still accepted for now: the text is appended to inquiryMessage. Will be removed in a later version.</xs:documentation>
         </xs:annotation>
       </xs:element>
     </xs:sequence>
